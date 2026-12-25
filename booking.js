@@ -9,7 +9,7 @@ S.schedule = S.schedule || { days: [6, 0, 1, 2, 3, 4], online: [13, 23], clinic:
 S.booking = S.booking || { googleScheduleUrl: '' };
 const AR_DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const AR_MONTHS = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const CLINIC_FROM = new Date('2027-02-01T00:00:00');
+let CLINIC_FROM = new Date('2027-02-01T00:00:00'); /* default; the control panel can change it (S.clinicFrom) */
 /* «now» as a wall-clock Date in Algeria, whatever the visitor's device time zone (Algeria = UTC+1, no DST) */
 const algNow = () => { const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Algiers', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).forEach(x => p[x.type] = x.value); return new Date(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute); };
 const algISO = (date, time) => new Date(`${date}T${time}:00+01:00`).toISOString();
@@ -34,13 +34,13 @@ const limit = () => curType === 'أونلاين' ? new Date(+algNow() + S.schedu
 const openDay = d => S.schedule.days.includes(d.getDay()) && d >= new Date(algNow().toDateString()) && d <= limit();
 const gcalLink = a => { const st = new Date(algISO(a.date, a.time)), en = new Date(+st + 60 * 6e4), f = x => x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('طلب جلسة مع ' + B.person + ' (غير مؤكَّد)') + '&dates=' + f(st) + '/' + f(en) + '&details=' + encodeURIComponent('Tabti Psy Wellness · ' + a.type + ' · ' + a.pkg + '\nطلب موعد في انتظار تأكيد الأخصائي. التوقيت: الجزائر (UTC+1).'); };
 
-function book(pkgId, opt) { opt = opt || {};
+function book(pkgId, opt) { opt = opt || {}; if (S.clinicFrom) CLINIC_FROM = new Date(S.clinicFrom + 'T00:00:00');
   const prof = T.store.get('profile') || {}; /* no account needed to request an appointment */
   const pkg = (S.packages || []).find(p => p.id === pkgId) || (S.packages || [])[0] || { name: 'جلسة', dzd: 0 };
   const lead = T.store.get('lead') || {};
   let month = algNow(); month.setDate(1); let day = null, time = null, type = 'أونلاين'; curType = type;
   const m = T.modal(`<div class="bkm"><h2 style="margin-top:0">${ic('compass')} اطلب موعداً</h2><p class="small muted" style="margin-top:-4px">${esc(pkg.name)}${pkg.dzd ? ' · ' + pkg.dzd.toLocaleString('fr-FR').replace(/ | /g, ',') + ' دج' : ''} · المدة: ساعة كحدّ أقصى · كل الأوقات بتوقيت الجزائر (UTC+1)</p>
-    <div class="bktype"><button type="button" data-bt="أونلاين" class="on">${ic('globe')} أونلاين</button>${(() => { const ip = ((window.TW_PROGRAMS || {}).individual || {}).inPerson || {}; return ip.available === false ? `<button type="button" disabled aria-disabled="true" title="${esc(ip.notice || '')}">${ic('pin')} حضوري: غير متاح حالياً (بعد العطلة)</button>` : `<button type="button" data-bt="حضوري بالعيادة">${ic('pin')} حضوري (بعد عيد الفطر)</button>`; })()}</div>
+    <div class="bktype"><button type="button" data-bt="أونلاين" class="on">${ic('globe')} أونلاين</button>${(() => { const ip = ((window.TW_PROGRAMS || {}).individual || {}).inPerson || {}; return ip.available === false ? `<button type="button" disabled aria-disabled="true" title="${esc(ip.notice || '')}">${ic('pin')} حضوري: غير متاح حالياً (بعد العطلة)</button>` : `<button type="button" data-bt="حضوري بالعيادة">${ic('pin')} حضوري بالعيادة</button>`; })()}</div>
     <div class="bkcal"><div class="bkmh"><button type="button" id="bkprev" aria-label="الشهر السابق">›</button><b id="bkmon"></b><button type="button" id="bknext" aria-label="الشهر التالي">‹</button></div><div class="bkwd">${['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'].map(x => `<span>${x}</span>`).join('')}</div><div class="bkgrid" id="bkgrid"></div></div>
     <div id="bkslots" class="bkslots"><p class="small muted">اختر اليوم أولاً.</p></div>
     <label class="f" for="bkname">الاسم</label><input class="in" id="bkname" autocomplete="name" maxlength="60" value="${esc(prof.name || lead.name || '')}" placeholder="الاسم الذي نناديك به">
@@ -67,7 +67,7 @@ function book(pkgId, opt) { opt = opt || {};
   $('#bknext', m).onclick = () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); drawCal(); };
   gridEl.onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; day = new Date(month.getFullYear(), month.getMonth(), +b.dataset.d); time = null; drawCal(); drawSlots(); sum(); T.sfx && T.sfx('tick'); };
   slotsEl.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; time = b.dataset.t; drawSlots(); sum(); T.sfx && T.sfx('pop'); };
-  $$('[data-bt]', m).forEach(b => b.onclick = () => { type = curType = b.dataset.bt; time = null; drawSlots(); $$('[data-bt]', m).forEach(x => x.classList.toggle('on', x === b)); day = null; time = null; if (type !== 'أونلاين') { month = new Date(CLINIC_FROM); slotsEl.innerHTML = '<p class="small muted">العيادة تستأنف العمل بعد عيد الفطر (بعد رمضان)، من 13:00 إلى 20:00.</p>'; } else { month = new Date(); month.setDate(1); slotsEl.innerHTML = '<p class="small muted">اختر اليوم أولاً.</p>'; } drawCal(); sum(); });
+  $$('[data-bt]', m).forEach(b => b.onclick = () => { type = curType = b.dataset.bt; time = null; drawSlots(); $$('[data-bt]', m).forEach(x => x.classList.toggle('on', x === b)); day = null; time = null; if (type !== 'أونلاين') { month = new Date(Math.max(+algNow(), +CLINIC_FROM)); month.setDate(1); slotsEl.innerHTML = '<p class="small muted">مواعيد العيادة من ' + pad(S.schedule.clinic[0]) + ':00 إلى ' + pad(S.schedule.clinic[1]) + ':00.</p>'; } else { month = new Date(); month.setDate(1); slotsEl.innerHTML = '<p class="small muted">اختر اليوم أولاً.</p>'; } drawCal(); sum(); });
   let reqKey = null, reqFor = ''; /* one key per chosen request: a retry never creates a second row */
   $('#bkgo', m).onclick = async () => {
     const phone = $('#bkp', m).value.replace(/[^\d+]/g, ''), email = $('#bke', m).value.trim(), err = $('#bkerr', m), name = $('#bkname', m).value.trim();

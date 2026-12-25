@@ -51,6 +51,7 @@
   };
 
   let cacheUsers = null, cacheInbox = null;
+  T.therapistTab = t => { tab = t; sel = null; }; /* used by the control panel (admin.js) */
   async function draw() {
     const box = $('#thbox'); if (!box) return;
     const TABS = [['feed', 'الإشعارات', unread], ...(C.mode === 'live' && window.TWB ? [['appts', 'المواعيد', null]] : []), ['inbox', 'التمارين المرسلة', null], ['clients', 'المراجعين المسجلين', null], ['browsers', 'المتصفحين المسجلين', null], ['stats', 'إحصائيات الموقع', null]].filter(t => !(C.accountsOnly && C.mode === 'live' && t[0] === 'inbox'));

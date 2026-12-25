@@ -28,7 +28,7 @@
       box.innerHTML = modeNote() + `<div class="card"><h2 style="margin-top:0">${esc(me.full_name || me.email)}</h2>
         <p class="muted small" dir="ltr" style="text-align:right">${esc(me.email)}</p>
         <p>${me.role === 'therapist' ? '<span class="tag">حساب المعالج</span>' : me.kind === 'client' ? '<span class="tag">مراجع مسجّل</span>' : '<span class="tag">متصفّح مسجّل</span>'}</p>
-        <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:14px">${me.role === 'therapist' ? `<a class="btn p" href="#therapist">${ic('pulse')} لوحة المعالج</a>` : ''}<a class="btn p" href="#my-work">${ic('doc')} أعمالي</a><a class="btn ghost" href="#exercises">${ic('leaf')} التمارين</a><a class="btn ghost" href="#my-plan">${ic('compass')} خطتي العلاجية</a><a class="btn ghost" href="#me">${ic('heart')} مساحتي العلاجية</a><button class="btn ghost" id="acout">خروج</button></div></div>`;
+        <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:14px">${me.role === 'therapist' ? `<a class="btn o" href="#admin">${ic('layers')} لوحة التحكم</a><a class="btn p" href="#therapist">${ic('pulse')} لوحة المعالج</a>` : ''}<a class="btn p" href="#my-work">${ic('doc')} أعمالي</a><a class="btn ghost" href="#exercises">${ic('leaf')} التمارين</a><a class="btn ghost" href="#my-plan">${ic('compass')} خطتي العلاجية</a><a class="btn ghost" href="#me">${ic('heart')} مساحتي العلاجية</a><button class="btn ghost" id="acout">خروج</button></div></div>`;
       if (C.mode === 'live') { box.insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:14px"><b>حذف حسابي</b><p class="small muted" style="margin:4px 0 10px">يُحذف حسابك ومعلوماتك وقائمة أوراقك من قاعدة البيانات نهائياً.</p><button class="btn ghost sm" type="button" id="acdel">حذف الحساب</button></div>');
         let sure = false; $('#acdel').onclick = async e => { const b = e.target; if (!sure) { sure = true; b.textContent = 'اضغط مرة ثانية للتأكيد النهائي'; return; } b.disabled = true; try { await C.deleteAccount(); me = null; toast('حُذف حسابك'); drawAccount(); } catch (x) { toast(x.message); b.disabled = false; } }; }
       $('#acout').onclick = async () => { await C.signOut(); me = null; paintChip(); drawAccount(); };
@@ -60,7 +60,7 @@
         await refreshMe(); flushAll();
         if (me && !T.store.get('profile')) { const n = new Date(); T.store.set('profile', { name: me.full_name, email: me.email, age: me.age_group === 'teen' ? 'teen' : 'adult', concern: 'grow', via: 'account', at: n.toISOString(), subscriptionTier: 'free_trial_month_1', trialStart: n.toISOString(), trialEnd: new Date(+n + 30 * 864e5).toISOString() }); }
         const back = sessionStorage.getItem('tw_after_login'); sessionStorage.removeItem('tw_after_login');
-        if (back) location.hash = back; else if (me && me.role === 'therapist') location.hash = '#therapist'; else drawAccount();
+        if (back) location.hash = back; else if (me && me.role === 'therapist') location.hash = '#admin'; else drawAccount();
       } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
     };
   }
