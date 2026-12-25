@@ -54,9 +54,20 @@ let tab = 'over', users = [], q = '', filter = 'all', adding = false, editing = 
 V.admin = () => { if (!$('#ad-css')) document.head.insertAdjacentHTML('beforeend', CSS); return head('لوحة التحكم', 'لوحة التحكم', 'المستخدمون، الطلبات، وإعدادات الموقع في مكان واحد.') + `<section class="band" style="padding-top:18px"><div class="wrap" id="adbox" data-nogate><p class="muted">…</p></div></section>`; };
 after.admin = async () => {
   await C.ready.catch(() => {}); const me = await C.me().catch(() => null); box = $('#adbox'); if (!box) return;
-  if (!me || me.role !== 'therapist' || C.mode !== 'live') { box.innerHTML = `<div class="card" style="text-align:center"><h3>هذه الصفحة خاصة بصاحب الموقع</h3><p class="muted">${C.offline ? MSG.OFFLINE : 'سجّل الدخول بحساب المعالج.'}</p><a class="btn p" href="#account">تسجيل الدخول</a></div>`; return; }
+  if (!me || me.role !== 'therapist' || C.mode !== 'live') return login(me);
   draw();
 };
+/* one simple way in: the owner's email and password */
+function login(me) {
+  box.innerHTML = `<form class="card adform" id="adlog" novalidate style="max-width:440px;margin:0 auto"><h3 style="margin:0">دخول صاحب الموقع</h3>
+    <label>البريد الإلكتروني<input class="in" type="email" name="email" dir="ltr" autocomplete="username" required></label>
+    <label>كلمة المرور<input class="in" type="password" name="pw" dir="ltr" autocomplete="current-password" required></label>
+    <p class="aderr" role="alert">${C.offline ? MSG.OFFLINE : me ? 'هذا الحساب لا يملك صلاحية لوحة التحكم.' : ''}</p><button class="btn o" type="submit">دخول</button></form>`;
+  const f = $('#adlog'); f.onsubmit = async e => { e.preventDefault(); const er = $('.aderr', f), b = $('[type=submit]', f); er.textContent = '';
+    if (!f.email.value.trim() || !f.pw.value) return er.textContent = 'اكتب البريد وكلمة المرور.'; b.disabled = true;
+    try { await C.signIn(f.email.value.trim(), f.pw.value); const m = await C.me(); if (!m || m.role !== 'therapist') { await C.signOut(); throw new Error('هذا الحساب لا يملك صلاحية لوحة التحكم.'); } draw(); }
+    catch (x) { er.textContent = x.message; b.disabled = false; } };
+}
 async function draw() {
   if (!box || !box.isConnected) return;
   box.innerHTML = `<div class="adtabs" role="tablist">${[['over', 'نظرة عامة'], ['users', 'المستخدمون'], ['site', 'إعدادات الموقع']].map(([k, l]) => `<button class="btn ${tab === k ? 'p' : 'ghost'}" type="button" role="tab" aria-selected="${tab === k}" data-adt="${k}">${l}</button>`).join('')}</div><div id="adbody"><p class="muted">…</p></div>`;
@@ -70,7 +81,8 @@ async function over(el) {
   const [a, g, s] = await Promise.all([cnt('appointments', 'requested'), cnt('group_requests', 'pending_review'), C.stats(30).catch(() => null)]);
   const k = (n, l, h, hot, t) => `<a class="card ${hot && n ? 'hot' : ''}" href="${h}" ${t ? `data-tt="${t}"` : ''}><b>${+n || 0}</b><span class="small muted">${l}</span></a>`;
   el.innerHTML = `<div class="adk">${k(a, 'مواعيد بانتظار التأكيد', '#therapist', 1, 'appts')}${k(g, 'طلبات مجموعات جديدة', '#groups-admin', 1)}${s ? k(s.accounts, 'كل الحسابات', '#admin', 0, 'users') + k(s.new_accounts, 'حسابات جديدة (30 يوماً)', '#admin', 0, 'users') + k(s.visits, 'زيارات (30 يوماً)', '#therapist', 0, 'stats') : ''}</div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:18px"><button class="btn o" type="button" id="adnew">${ic('user')} إضافة مستخدم</button><a class="btn p" href="#therapist" data-tt="appts">${ic('compass')} المواعيد</a><a class="btn p" href="#groups-admin">${ic('layers')} المجموعات</a><a class="btn ghost" href="#therapist" data-tt="feed">${ic('bell')} الإشعارات</a><button class="btn ghost" type="button" id="adset">الأسعار والإعدادات</button></div>`;
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:18px"><button class="btn o" type="button" id="adnew">${ic('user')} إضافة مستخدم</button><a class="btn p" href="#therapist" data-tt="appts">${ic('compass')} المواعيد</a><a class="btn p" href="#groups-admin">${ic('layers')} المجموعات</a><a class="btn ghost" href="#therapist" data-tt="feed">${ic('bell')} الإشعارات</a><button class="btn ghost" type="button" id="adset">الأسعار والإعدادات</button><button class="btn ghost" type="button" id="adout">خروج</button></div>`;
+  $('#adout').onclick = async () => { await C.signOut().catch(() => {}); login(null); };
   $$('[data-tt]', el).forEach(x => x.addEventListener('click', e => { if (x.dataset.tt === 'users') { e.preventDefault(); tab = 'users'; draw(); } else if (T.therapistTab) T.therapistTab(x.dataset.tt); }));
   $('#adnew').onclick = () => { tab = 'users'; adding = true; draw(); }; $('#adset').onclick = () => { tab = 'site'; draw(); };
 }
