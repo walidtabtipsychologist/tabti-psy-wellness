@@ -38,7 +38,7 @@
       photo: 'assets/photos/walid-chair.jpg'
     },
     /* Your public domain once hosted (used for sitemap.xml, canonical links). Example: 'https://www.example.dz' */
-    siteUrl: '',
+    siteUrl: 'https://walidtabtipsychologist.github.io/tabti-psy-wellness',
     /* Confidentialité (déc. 2026, choix du praticien) :
        accountsOnly = true → comptes + téléchargements + pages vues + demandes de rendez-vous et de groupes sur Supabase (projet tabti-psy-wellness, Paris).
        Les réponses aux exercices, échelles et notes restent UNIQUEMENT sur l'appareil du client.
