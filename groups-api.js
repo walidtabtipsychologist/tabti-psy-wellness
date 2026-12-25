@@ -1,7 +1,7 @@
 /* Tabti Psy Wellness — groups backend (Dec 2026): in-clinic and online therapy groups, shared by the website and the app.
    Same pattern as cloud.js: one interface, two implementations.
    • live  : Supabase (the client from cloud.js). Capacity, idempotency and roles are enforced on the server
-             (RPCs + RLS from supabase/2026-12-groups.sql). The browser never decides alone.
+             (RPCs + RLS from supabase/migrations). The browser never decides alone.
    • local : preview / offline / deviceOnly. Same rules, data in THIS browser only.
    Model: groups · group_sessions · group_requests (enrol once per group) · group_attendance (per session) · site_settings.
    Request statuses : pending_review · confirmed · waitlisted · cancelled · declined
@@ -15,7 +15,9 @@
   const MSG = {
     GROUP_FULL: 'اكتملت الأماكن في هذه المجموعة.', REGISTRATION_CLOSED: 'التسجيل في هذه المجموعة مغلق حالياً.', GROUP_NOT_FOUND: 'هذه المجموعة غير متاحة.',
     CONTACT_REQUIRED: 'أضف رقم هاتف أو بريداً إلكترونياً للتواصل معك.', NAME_REQUIRED: 'أدخل اسمك.', NOT_STAFF: 'هذه العملية خاصة بالفريق المعتمد.',
-    GROUP_REQUIRED: 'اختر المجموعة قبل التأكيد.', NOT_CONFIRMED: 'الحضور يُسجَّل للمشاركين المؤكَّدين فقط.', BAD_STATUS: 'حالة غير صالحة.', BAD_KEY: 'أعد المحاولة.'
+    GROUP_REQUIRED: 'اختر المجموعة قبل التأكيد.', NOT_CONFIRMED: 'الحضور يُسجَّل للمشاركين المؤكَّدين فقط.', BAD_STATUS: 'حالة غير صالحة.', BAD_KEY: 'أعد المحاولة.',
+    SLOT_TAKEN: 'هذا الموعد لم يعد متاحاً، اختر ساعة أخرى.', BAD_TIME: 'هذا الوقت غير صالح، اختر موعداً قادماً.', TOO_MANY: 'محاولات كثيرة، أعد المحاولة لاحقاً أو راسلنا عبر واتساب.', CONSENT_REQUIRED: 'يرجى الموافقة أولاً.',
+    ALREADY_IN_GROUP: 'هذا الشخص مسجَّل مسبقاً في هذه المجموعة.', NOT_FOUND: 'هذا الطلب غير موجود.', OFFLINE: 'تعذّر الاتصال بالخادم ولم يُحفظ طلبك. أعد المحاولة أو راسلنا عبر واتساب.'
   };
   const err = code => { const e = new Error(MSG[code] || code); e.code = code; return e; };
   const fromServer = e => { const m = String((e && e.message) || e); const k = Object.keys(MSG).find(c => m.includes(c)); return k ? err(k) : new Error(m); };
@@ -51,6 +53,7 @@
       settings: async k => get('settings', {})[k] || null,
       saveSettings: async (k, v) => { await needStaff(); const x = get('settings', {}); x[k] = v; set('settings', x); return v; },
       submitRequest: o => tx(async () => {
+        if (C() && C().offline) throw err('OFFLINE'); /* never tell a visitor «received» when nothing reached the server */
         if (!o || !o.key || String(o.key).length < 8) throw err('BAD_KEY');
         const rows = R(); const dup = rows.find(r => r.idempotency_key === o.key); if (dup) return { id: dup.id, status: dup.status, duplicate: true };
         const name = String(o.full_name || '').trim(); if (name.length < 2) throw err('NAME_REQUIRED');
@@ -111,11 +114,11 @@
       staffGroups: async () => { const [g, a, r] = await Promise.all([sb.from('groups').select('*').order('created_at', { ascending: false }).then(ok), sb.from('group_access').select('*').then(ok), sb.from('group_requests').select('group_id,status').then(ok)]);
         return g.map(x => Object.assign({}, x, { access_link: (a.find(y => y.group_id === x.id) || {}).access_link || '', confirmed: r.filter(y => y.group_id === x.id && y.status === 'confirmed').length, pending: r.filter(y => y.group_id === x.id && y.status === 'pending_review').length, waitlisted: r.filter(y => y.group_id === x.id && y.status === 'waitlisted').length })); },
       saveGroup: async g => { const row = {}; ['id', 'title', 'description', 'delivery', 'program', 'location', 'schedule_text', 'start_date', 'registration', 'waitlist_enabled', 'show_remaining', 'published', 'capacity'].forEach(k => { if (k in g && g[k] !== undefined) row[k] = g[k]; });
-        if (!row.id) delete row.id; const x = await sb.from('groups').upsert(row).select().single().then(ok);
+        const id = row.id; delete row.id; if (row.title == null && !id) row.title = ''; const x = await (id ? sb.from('groups').update(row).eq('id', id) : sb.from('groups').insert(row)).select().single().then(ok);
         if ('access_link' in g) { if (g.access_link) await sb.from('group_access').upsert({ group_id: x.id, access_link: String(g.access_link).trim() }).then(ok); else await sb.from('group_access').delete().eq('group_id', x.id).then(ok); }
         return x; },
       sessions: gid => sb.from('group_sessions').select('*').eq('group_id', gid).order('starts_at').then(ok),
-      saveSession: s => { const row = {}; ['id', 'group_id', 'starts_at', 'duration_min', 'status', 'note'].forEach(k => { if (k in s && s[k] !== undefined) row[k] = s[k]; }); return sb.from('group_sessions').upsert(row).select().single().then(ok); },
+      saveSession: s => { const row = {}; ['id', 'group_id', 'starts_at', 'duration_min', 'status', 'note'].forEach(k => { if (k in s && s[k] !== undefined) row[k] = s[k]; }); const id = row.id; delete row.id; return (id ? sb.from('group_sessions').update(row).eq('id', id) : sb.from('group_sessions').insert(row)).select().single().then(ok); },
       requests: (o = {}) => { let q = sb.from('group_requests').select('*').order('created_at', { ascending: false }); if (o.group_id !== undefined) q = o.group_id ? q.eq('group_id', o.group_id) : q.is('group_id', null); if (o.delivery) q = q.eq('delivery', o.delivery); return q.then(ok); },
       decide: (id, status, groupId) => rpc('decide_group_request', { p_request: id, p_status: status, p_group: groupId || null }),
       attendance: sid => sb.from('group_attendance').select('*').eq('session_id', sid).then(ok),
@@ -130,4 +133,19 @@
   ['isStaff', 'setStaffPreview', 'listGroups', 'settings', 'saveSettings', 'submitRequest', 'myRequests', 'staffGroups', 'saveGroup', 'sessions', 'saveSession', 'requests', 'decide', 'attendance', 'setAttendance', 'notifyGroup']
     .forEach(k => { api[k] = (...a) => api.ready.then(() => impl[k](...a)); });
   api._local = local; /* used by the automated tests */
+
+  /* ───────── individual appointments (window.TWB), used by booking.js and therapist.js ─────────
+     No table is readable by visitors. The random key kept on the visitor's device lets them follow or cancel their own request. */
+  const uuid = () => { if (crypto.randomUUID) return crypto.randomUUID(); const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
+  const db = () => api.ready.then(() => { const c = C(), sb = c && c.client && c.client(); if (!sb) throw err('OFFLINE'); return sb; });
+  const bad = r => { if (r.error) throw fromServer(r.error); return r.data; };
+  window.TWB = {
+    newKey: uuid,
+    taken: () => db().then(sb => sb.rpc('taken_slots').then(bad)),
+    submit: o => db().then(sb => sb.rpc('submit_appointment', { p_key: o.key, p_starts_at: o.start, p_kind: o.kind, p_package: o.pkg || '', p_full_name: o.name || '', p_phone: o.phone || '', p_email: o.email || '', p_note: o.note || '', p_consent: !!o.consent }).then(bad)),
+    cancel: key => db().then(sb => sb.rpc('cancel_appointment', { p_key: key }).then(bad)),
+    status: keys => db().then(sb => sb.rpc('appointment_status', { p_keys: keys }).then(bad)),
+    list: () => db().then(sb => sb.from('appointments').select('*').order('created_at', { ascending: false }).limit(300).then(bad)),
+    decide: (id, status) => db().then(sb => sb.rpc('decide_appointment', { p_id: id, p_status: status }).then(bad))
+  };
 })();

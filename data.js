@@ -40,7 +40,7 @@
     /* Your public domain once hosted (used for sitemap.xml, canonical links). Example: 'https://www.example.dz' */
     siteUrl: '',
     /* Confidentialité (déc. 2026, choix du praticien) :
-       accountsOnly = true → comptes + téléchargements + pages vues sur Supabase (projet tabti-psy-wellness, Paris).
+       accountsOnly = true → comptes + téléchargements + pages vues + demandes de rendez-vous et de groupes sur Supabase (projet tabti-psy-wellness, Paris).
        Les réponses aux exercices, échelles et notes restent UNIQUEMENT sur l'appareil du client.
        La clé ci-dessous est publique par nature : la protection vient des règles RLS de la base. */
     cloud: { accountsOnly: true, supabaseUrl: 'https://knbuhmhppyxodfmrpbxi.supabase.co', supabaseKey: 'sb_publishable_kbd0zpGsPbj0p0LTsbkstA_veDkMvyg' },

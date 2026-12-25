@@ -16,5 +16,7 @@ python3 -m http.server 8000
 
 - `index.html`: الصفحة الرئيسية
 - `data.js`: بيانات الموقع والتواصل والإعدادات
+- `cloud.js` و`groups-api.js`: الربط بقاعدة بيانات Supabase (الحسابات، المواعيد، المجموعات)
+- `supabase/migrations/`: جداول القاعدة وقواعد الحماية
 - `scales/`: صفحات المقاييس
 - `assets/`: الصور والفيديو وملفات PDF

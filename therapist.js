@@ -26,7 +26,7 @@
     if (unsub) return;
     unsub = C.subscribe(n => {
       notif.unshift(n); unread++; bell();
-      toast((n.kind === 'submission' ? '📩 ' : '👤 ') + n.title);
+      toast((n.kind === 'submission' ? '📩 ' : n.kind === 'appointment' ? '📅 ' : n.kind === 'group_request' ? '👥 ' : '👤 ') + n.title);
       try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = .05; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .15); } catch (e) { }
       if (location.hash === '#therapist') draw();
     });
@@ -53,7 +53,7 @@
   let cacheUsers = null, cacheInbox = null;
   async function draw() {
     const box = $('#thbox'); if (!box) return;
-    const TABS = [['feed', 'الإشعارات', unread], ['inbox', 'التمارين المرسلة', null], ['clients', 'المراجعين المسجلين', null], ['browsers', 'المتصفحين المسجلين', null], ['stats', 'إحصائيات الموقع', null]].filter(t => !(C.accountsOnly && C.mode === 'live' && t[0] === 'inbox'));
+    const TABS = [['feed', 'الإشعارات', unread], ...(C.mode === 'live' && window.TWB ? [['appts', 'المواعيد', null]] : []), ['inbox', 'التمارين المرسلة', null], ['clients', 'المراجعين المسجلين', null], ['browsers', 'المتصفحين المسجلين', null], ['stats', 'إحصائيات الموقع', null]].filter(t => !(C.accountsOnly && C.mode === 'live' && t[0] === 'inbox'));
     let body = '<p class="muted">…</p>';
     box.innerHTML = (C.mode === 'local' ? `<p class="small" style="background:#fff7e6;border-radius:12px;padding:10px 12px">${C.offline ? 'معاينة دون اتصال بالخادم: ' : 'وضع المعاينة: '}البيانات المعروضة من هذا الجهاز فقط.</p>` : '') +
       `<div class="row" role="tablist" style="gap:8px;flex-wrap:wrap;margin-bottom:16px">${TABS.map(t => `<button class="btn ${tab === t[0] ? 'p' : 'ghost'}" data-tab="${t[0]}" role="tab" aria-selected="${tab === t[0]}">${t[1]}${t[2] ? ` <span class="tag" style="background:#b42318;color:#fff">${t[2]}</span>` : ''}</button>`).join('')}<button class="btn ghost" id="threfresh" style="margin-inline-start:auto">تحديث</button></div><div id="thbody">${body}</div>`;
@@ -63,6 +63,7 @@
     try {
       if (tab === 'feed') el.innerHTML = feed();
       else if (tab === 'inbox') { cacheInbox = await C.inbox(); el.innerHTML = inbox(cacheInbox); }
+      else if (tab === 'appts') el.innerHTML = appts(await window.TWB.list());
       else if (tab === 'stats') el.innerHTML = stats(await C.stats(days));
       else { cacheUsers = await C.users(); el.innerHTML = sel ? await userDetail(sel) : users(cacheUsers.filter(u => u.kind === (tab === 'clients' ? 'client' : 'browser'))); }
     } catch (e) { el.innerHTML = `<p style="color:#b42318">${esc(e.message)}</p>`; }
@@ -70,7 +71,21 @@
   }
   function feed() {
     return `<div class="row" style="justify-content:space-between;margin-bottom:10px"><b>${unread} غير مقروءة</b>${unread ? '<button class="btn ghost" id="markall" style="min-height:36px">تعليم الكل كمقروء</button>' : ''}</div>` +
-      (notif.length ? `<ul style="list-style:none;padding:0;margin:0">${notif.map(n => `<li class="card" style="margin-bottom:8px;padding:14px;${n.read_at ? 'opacity:.7' : 'border-color:var(--blue)'}"><div class="row" style="gap:10px;justify-content:space-between;flex-wrap:wrap"><span>${ic(n.kind === 'submission' ? 'doc' : 'user')} <b>${esc(n.title)}</b></span><span class="small muted">${fdt(n.created_at)}</span></div><div class="row" style="gap:6px;margin-top:8px">${n.entry_id ? `<button class="btn p" data-entry="${esc(n.entry_id)}" data-nid="${esc(n.id)}" style="min-height:36px">فتح التمرين</button>` : ''}${n.user_id ? `<button class="btn ghost" data-user="${esc(n.user_id)}" data-nid="${esc(n.id)}" style="min-height:36px">الملف</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="muted">لا إشعارات بعد.</p>');
+      (notif.length ? `<ul style="list-style:none;padding:0;margin:0">${notif.map(n => `<li class="card" style="margin-bottom:8px;padding:14px;${n.read_at ? 'opacity:.7' : 'border-color:var(--blue)'}"><div class="row" style="gap:10px;justify-content:space-between;flex-wrap:wrap"><span>${ic(n.kind === 'submission' ? 'doc' : n.kind === 'appointment' ? 'compass' : n.kind === 'group_request' ? 'layers' : 'user')} <b>${esc(n.title)}</b></span><span class="small muted">${fdt(n.created_at)}</span></div><div class="row" style="gap:6px;margin-top:8px">${n.entry_id ? `<button class="btn p" data-entry="${esc(n.entry_id)}" data-nid="${esc(n.id)}" style="min-height:36px">فتح التمرين</button>` : ''}${n.kind === 'appointment' ? `<button class="btn p" data-goto="appts" data-nid="${esc(n.id)}" style="min-height:36px">فتح المواعيد</button>` : n.kind === 'group_request' ? `<button class="btn p" data-goto="groups" data-nid="${esc(n.id)}" style="min-height:36px">فتح طلبات المجموعات</button>` : ''}${n.user_id ? `<button class="btn ghost" data-user="${esc(n.user_id)}" data-nid="${esc(n.id)}" style="min-height:36px">الملف</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="muted">لا إشعارات بعد.</p>');
+  }
+  /* individual appointment requests (database) */
+  const AS = { requested: ['بانتظار التأكيد', '#B86A00'], confirmed: ['مؤكَّد', '#2E7D32'], declined: ['غير متاح', '#B42318'], cancelled: ['ملغى', '#7A8296'], completed: ['منجز', '#1B5E91'] };
+  const aday = iso => new Date(iso).toLocaleString('ar-DZ', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = '213' + d.slice(1); return d; };
+  const awa = a => { const w = aday(a.starts_at) + ' (بتوقيت الجزائر)', m = a.status === 'confirmed' ? `مرحباً ${a.full_name}،\nتمّ تأكيد موعدك يوم ${w}، ${a.kind === 'online' ? 'أونلاين' : 'حضورياً بالعيادة'}.` : a.status === 'declined' ? `مرحباً ${a.full_name}،\nالموعد الذي اخترته (${w}) غير متاح. هل يناسبك وقت آخر؟` : `مرحباً ${a.full_name}،\nبخصوص طلب موعدك يوم ${w}.`; return `https://wa.me/${waNum(a.phone)}?text=${encodeURIComponent(m + '\n\nتابتي وليد — أخصائي نفسي عيادي ومعالج معرفي سلوكي')}`; };
+  function appts(rows) {
+    const now = Date.now() - 36e5, act = (a, s, l, c) => `<button class="btn ${c || 'ghost'}" type="button" data-ap="${esc(a.id)}" data-aps="${s}" style="min-height:36px">${l}</button>`;
+    const card = a => `<div class="card" style="margin-bottom:8px;padding:14px"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(a.full_name)}</b><span class="tag" style="color:${AS[a.status][1]}">${AS[a.status][0]}</span></div>
+      <p style="margin:6px 0"><b>${esc(aday(a.starts_at))}</b> · ${a.kind === 'online' ? 'أونلاين' : 'حضوري'}${a.package ? ' · ' + esc(a.package) : ''}</p>
+      <p class="small muted" style="margin:0 0 6px"><span dir="ltr">${esc(a.phone)}</span>${a.email ? ' · <span dir="ltr">' + esc(a.email) + '</span>' : ''} · أُرسل ${fdt(a.created_at)}</p>${a.note ? `<p class="small" style="margin:0 0 6px">ملاحظة: ${esc(a.note)}</p>` : ''}
+      <div class="row" style="gap:6px;flex-wrap:wrap">${a.status === 'requested' ? act(a, 'confirmed', 'تأكيد', 'p') + act(a, 'declined', 'غير متاح') : a.status === 'confirmed' ? act(a, 'completed', 'تمّت الجلسة') + act(a, 'cancelled', 'إلغاء') : act(a, 'requested', 'إعادة للمراجعة')}${a.phone ? `<a class="btn g" style="min-height:36px" href="${esc(awa(a))}" target="_blank" rel="noopener">${ic('wa')} واتساب</a>` : ''}</div></div>`;
+    const by = (x, y) => x.starts_at < y.starts_at ? -1 : 1, wait = rows.filter(a => a.status === 'requested').sort(by), next = rows.filter(a => a.status === 'confirmed' && new Date(a.starts_at) > now).sort(by), old = rows.filter(a => !wait.includes(a) && !next.includes(a));
+    return `<h3>بانتظار التأكيد (${wait.length})</h3>${wait.map(card).join('') || '<p class="muted">لا طلبات جديدة.</p>'}<h3 style="margin-top:22px">المواعيد القادمة (${next.length})</h3>${next.map(card).join('') || '<p class="muted">لا مواعيد مؤكَّدة قادمة.</p>'}${old.length ? `<details style="margin-top:22px"><summary><b>السابقة والملغاة (${old.length})</b></summary><div style="margin-top:10px">${old.map(card).join('')}</div></details>` : ''}<p class="small muted">كل الأوقات بتوقيت الجزائر. بعد التأكيد أو الاعتذار، أرسل رسالة واتساب ليعلم صاحب الطلب.</p>`;
   }
   function inbox(rows) {
     const wait = rows.filter(r => r.status === 'submitted'), done = rows.filter(r => r.status === 'reviewed');
@@ -145,6 +160,8 @@
     $$('[data-entry]', el).forEach(b => b.onclick = async () => { markOne(b.dataset.nid); if (!cacheUsers) cacheUsers = await C.users().catch(() => []); openEntry(b.dataset.entry); });
     $$('[data-user]', el).forEach(b => b.onclick = async () => { markOne(b.dataset.nid); if (!cacheUsers) cacheUsers = await C.users(); const u = cacheUsers.find(x => x.id === b.dataset.user); tab = u && u.kind === 'client' ? 'clients' : 'browsers'; sel = b.dataset.user; dtab = 'sum'; draw(); });
     $$('[data-days]', el).forEach(b => b.onclick = () => { days = +b.dataset.days; draw(); });
+    $$('[data-ap]', el).forEach(b => b.onclick = async () => { b.disabled = true; try { await window.TWB.decide(b.dataset.ap, b.dataset.aps); toast('تمّ التحديث ✓'); draw(); } catch (x) { toast(x.message); b.disabled = false; } });
+    $$('[data-goto]', el).forEach(b => b.onclick = () => { markOne(b.dataset.nid); if (b.dataset.goto === 'appts') { tab = 'appts'; draw(); } else location.hash = '#groups-admin'; });
     const back = $('[data-back]', el); if (back) back.onclick = () => { sel = null; draw(); };
     $$('[data-dtab]', el).forEach(b => b.onclick = () => { dtab = b.dataset.dtab; draw(); });
     const pf = $('#thplan', el);

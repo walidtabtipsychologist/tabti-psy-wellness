@@ -77,6 +77,11 @@
     'أنت لست وحدك': 'Vous n\'êtes pas seul(e)',
     'اطلب جلسة نفسية': 'Demander une séance',
     /* payment */
-    'تفاصيل الدفع تُرسَل إليك في رسالة خاصة بعد طلبك، ولا تُنشر على الموقع.': 'Les coordonnées de paiement vous sont envoyées en message privé après votre demande ; elles ne sont pas publiées sur le site.'
+    'تفاصيل الدفع تُرسَل إليك في رسالة خاصة بعد طلبك، ولا تُنشر على الموقع.': 'Les coordonnées de paiement vous sont envoyées en message privé après votre demande ; elles ne sont pas publiées sur le site.',
+    /* bookings stored in the database */
+    "تُحفظ معلومات طلبك في قاعدة بيانات محمية لا يطّلع عليها إلا الأخصائي، لتنظيم موعدك فقط.": "Votre demande est enregistrée dans une base de données protégée, consultée uniquement par le psychologue, pour organiser votre rendez-vous.",
+    "وصل طلب موعدك": "Votre demande est bien reçue",
+    "هذا الموعد لم يعد متاحاً، اختر ساعة أخرى.": "Ce créneau n'est plus disponible, choisissez une autre heure.",
+    "غير متاح، اختر وقتاً آخر": "Indisponible, choisissez un autre créneau"
   });
 })();

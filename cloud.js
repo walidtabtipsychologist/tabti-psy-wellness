@@ -149,7 +149,7 @@
   function hybrid() {
     const S1 = live(), L = local(), ok = r => { if (r.error) throw new Error(msg(r.error.message)); return r.data; };
     const mirror = u => { try { const K = 'twc1:', us = (JSON.parse(localStorage.getItem(K + 'users')) || []).filter(x => u ? x.id !== u.id : true); if (u) us.push(Object.assign({}, u, { last_seen_at: new Date().toISOString() })); localStorage.setItem(K + 'users', JSON.stringify(us)); localStorage.setItem(K + 'session', JSON.stringify(u ? u.id : null)); } catch (e) { } };
-    const H = Object.assign({}, L);
+    const H = Object.assign({}, L, { _sb: S1._sb });
     ['ready', 'signUp', 'signIn', 'resetPassword', 'updatePassword', 'updateProfile', 'onAuth', 'touchSeen', 'users', 'setKind', 'notifications', 'markRead', 'subscribe'].forEach(k => { H[k] = S1[k]; });
     H.me = async () => { const u = await S1.me(); mirror(u); return u; };
     H.signOut = async () => { await S1.signOut(); mirror(null); };
@@ -174,8 +174,8 @@
     .catch(() => { impl = local(); api.mode = 'local'; api.offline = true; });
   ['me', 'signUp', 'signIn', 'signOut', 'resetPassword', 'updatePassword', 'updateProfile', 'touchSeen', 'entries', 'entry', 'insert', 'update', 'remove', 'users', 'userEntries', 'inbox', 'review', 'note', 'setKind', 'notifications', 'markRead', 'intake', 'saveIntake', 'tracks', 'saveTrack', 'removeTrack', 'plan', 'savePlan', 'privateNote', 'savePrivate', 'activity', 'logDoc', 'trackView', 'stats', 'deleteAccount']
     .forEach(k => { api[k] = (...a) => api.ready.then(() => impl[k] ? impl[k](...a) : null); });
-  /* the live Supabase client, shared with groups-api.js (null in local mode) */
-  api.client = () => (api.mode === 'live' && !C.accountsOnly && impl && impl._sb) ? impl._sb() : null;
+  /* the live Supabase client, shared with groups-api.js: bookings and groups are stored on the server, also in accountsOnly mode (null in local mode) */
+  api.client = () => (api.mode === 'live' && impl && impl._sb) ? impl._sb() : null;
   api.onAuth = cb => api.ready.then(() => impl.onAuth(cb));
   api.subscribe = cb => { let off = null, dead = false; api.ready.then(() => { if (!dead) off = impl.subscribe(cb); }); return () => { dead = true; if (off) off(); }; };
 })();
