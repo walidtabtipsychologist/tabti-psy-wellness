@@ -1,0 +1,4 @@
+{"name":"Tabti Psy Wellness — السيد تابتي وليد","short_name":"Tabti Psy","lang":"ar","dir":"rtl","start_url":"./index.html#home","scope":"./","display":"standalone","background_color":"#FFFFFF","theme_color":"#1B5E91",
+"description":"منصة نفسية متكاملة: جلسات، مقاييس علمية مجانية، جروح الطفولة، تمارين صوتية، وأدوات تفاعلية.",
+"icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}],
+"shortcuts":[{"name":"الملّاح الذكي","url":"./index.html#navigator"},{"name":"التنفّس والتهدئة","url":"./index.html#breathe"},{"name":"عيادتي","url":"./index.html#clinic"}]}

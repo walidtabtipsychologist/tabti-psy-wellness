@@ -1,0 +1,13 @@
+/* Tabti Psy Wellness service worker: network-first for pages and code (always the latest version), cache-first for images and media; works offline */
+const V = 'tw-v46';
+const CORE = ['./', './index.html', './data.js', './app.js', './features.js', './games.js', './clinic.js', './cloud.js', './exercises-data.js', './exercises.js', './plan.js', './dbt.js', './therapist.js', './quiz2.js', './act.js', './cbt.js', './cbt2.js', './art.js', './color.js', './hats.js', './wheel.js', './relax.js', './relax-guide.js', './ba.js', './avatar.js', './walid-icons.js', './walid-data.js', './walid.js', './activities-data.js', './activities.js', './wounds-science-data.js', './wounds-science.js', './local-dz.js', './bac.js', './i18n-dict.js', './i18n.js', './portfolio.js', './pd-data.js', './wellness-data.js', './booklets-pub.js', './bk-render.js', './booklets.js', './workbooks-pub.js', './workbooks.js', './nav.js', './refs.js', './analytics.js', './photos.js', './home-tree.js', './night.js', './build.js', './faq.js', './layout.js', './account.js', './recovery.js', './waiting.js', './schema.js', './emdr.js', './groups.js', './groups-api.js', './groups-booking.js', './exam-booking.js', './individual.js', './booking.js', './programs-data.js', './quick.js', './works-data.js', './works.js', './sell.js', './guide.js', './theme.js', './start.js', './vendor/supabase.js', './app-shell.js', './studio.js', './portal.js', './pr.js', './sub.js', './anx.js', './smarter.js', './booking.js', './intake.js', './pwa.js', './logo.png', './manifest.webmanifest', './icons/icon-192.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (e.request.mode === 'navigate') { e.respondWith(fetch(e.request).catch(() => caches.match('./index.html'))); return; }
+  const code = /\.(js|css|json|html|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/');
+  const keep = res => { if (res.ok && !u.pathname.endsWith('.mp4')) { const c = res.clone(); caches.open(V).then(cc => cc.put(e.request, c)); } return res; };
+  if (code) { e.respondWith(fetch(e.request).then(keep).catch(() => caches.match(e.request))); return; }
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(keep)));
+});
